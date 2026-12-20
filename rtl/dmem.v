@@ -1,11 +1,11 @@
 `timescale 1ns/1ps
-// Data memory for RISC-V core
+// Data memory
 
 module dmem (
     input clk,
     input we,
     /* verilator lint_off UNUSEDSIGNAL */
-    input [31:0] addr, // only addr[15:2] is used -- 64KB region, word-only access
+    input [31:0] addr, // only addr[15:2] is used
     /* verilator lint_on UNUSEDSIGNAL */
     input [31:0] wdata,
     output [31:0] rdata
