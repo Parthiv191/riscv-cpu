@@ -78,8 +78,8 @@ module tb_top #(parameter [8*32-1:0] MEMFILE = "program.mem");
 
         cb.rst <= 1'b0;
 
-        // Wait 25 cb edges
-        ##25;
+        // Wait 50 cb edges (pipeline needs more than single cycle did)
+        ##50;
 
         // Arithmetic and load/store
         reg_check("addi", 5'd1, 32'd5);

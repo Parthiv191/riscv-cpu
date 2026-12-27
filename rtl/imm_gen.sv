@@ -1,15 +1,13 @@
 `timescale 1ns/1ps
-
-// Immediate generator for RISC-V core
+// Immediate generator
 
 module imm_gen (
-    /* verilator lint_off UNUSEDSIGNAL */
-    input [31:0] instr, // opcode bits [6:0] aren't needed here, control.v owns those
-    /* verilator lint_on UNUSEDSIGNAL */
-    input [2:0] imm_src,
-    output reg [31:0] imm
+    input logic [31:0] instr,
+    input logic [2:0] imm_src, // 3'b000 = I-type, 3'b001 = S-type, 3'b010 = B-type, 3'b011 = U-type, 3'b100 = J-type
+    output logic [31:0] imm
 );
-    always @(*) begin
+
+    always_comb begin
         case (imm_src)
             3'b000: imm = {{20{instr[31]}}, instr[31:20]}; // I-type
             3'b001: imm = {{20{instr[31]}}, instr[31:25], instr[11:7]}; // S-type
