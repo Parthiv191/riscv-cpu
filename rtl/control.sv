@@ -4,7 +4,7 @@
 module control (
     input logic [6:0] opcode,
     input logic [2:0] funct3,
-    input logic [6:0] funct7, // only funct7[5] is used
+    input logic [6:0] funct7, // only funct7[5] and funct7[0] are used
     output logic reg_write,
     output logic mem_write,
     output logic [1:0] result_src, // 00=ALU, 01=MEM, 10=PC+4
@@ -12,7 +12,8 @@ module control (
     output logic alu_src_b, // 0=rs2, 1=imm
     output logic [3:0] alu_op,
     output logic [2:0] imm_src, // 000=I, 001=S, 010=B, 011=U, 100=J
-    output logic [1:0] pc_src // 00=pc+4, 01=branch, 10=jal, 11=jalr
+    output logic [1:0] pc_src, // 00=pc+4, 01=branch, 10=jal, 11=jalr
+    output logic mul_div // RV32M, result comes from muldiv instead of the ALU
 );
 
     always_comb begin
@@ -24,6 +25,7 @@ module control (
         alu_op = 4'b0000;
         imm_src = 3'b000;
         pc_src = 2'b00;
+        mul_div = 1'b0;
 
         case (opcode)
             // Load (lw only)
@@ -33,10 +35,11 @@ module control (
                 alu_src_b = 1'b1;
             end
 
-            // R-type
+            // R-type, funct7 = 0000001 is RV32M
             7'b0110011: begin
                 reg_write = 1'b1;
                 alu_op = {funct7[5], funct3};
+                mul_div = funct7[0];
             end
 
             // Store (sw only)

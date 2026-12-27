@@ -26,6 +26,7 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
         logic alu_src_a;
         logic alu_src_b;
         logic [3:0] alu_op;
+        logic mul_div;
         logic [1:0] pc_src;
         logic [2:0] funct3;
         logic [31:0] rs1_data;
@@ -93,6 +94,7 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
     logic [3:0] alu_op_d;
     logic [2:0] imm_src_d;
     logic [1:0] pc_src_d;
+    logic mul_div_d;
 
     // Execute
     logic [31:0] src_a_e;
@@ -100,6 +102,8 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
     logic [31:0] alu_a_e;
     logic [31:0] alu_b_e;
     logic [31:0] alu_result_e;
+    logic [31:0] md_result_e;
+    logic [31:0] ex_result_e;
     logic zero_e;
     logic branch_cond_e;
     logic pc_taken_e;
@@ -154,7 +158,8 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
         .alu_src_b(alu_src_b_d),
         .alu_op(alu_op_d),
         .imm_src(imm_src_d),
-        .pc_src(pc_src_d)
+        .pc_src(pc_src_d),
+        .mul_div(mul_div_d)
     );
 
     regfile regfile_inst (
@@ -193,6 +198,7 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
             ex.alu_src_a <= alu_src_a_d;
             ex.alu_src_b <= alu_src_b_d;
             ex.alu_op <= alu_op_d;
+            ex.mul_div <= mul_div_d;
             ex.pc_src <= pc_src_d;
             ex.funct3 <= id.instr[14:12];
             ex.rs1_data <= rs1_data_d;
@@ -231,6 +237,15 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
         .zero(zero_e)
     );
 
+    muldiv muldiv_inst (
+        .a(src_a_e),
+        .b(write_data_e),
+        .funct3(ex.funct3),
+        .result(md_result_e)
+    );
+
+    assign ex_result_e = ex.mul_div ? md_result_e : alu_result_e;
+
     // funct3[2] picks the compare (eq vs lt), funct3[0] flips it (beq->bne, blt->bge)
     always_comb begin
         branch_cond_e = ex.funct3[2] ? ~zero_e : zero_e;
@@ -252,7 +267,7 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
             mem.reg_write <= ex.reg_write;
             mem.mem_write <= ex.mem_write;
             mem.result_src <= ex.result_src;
-            mem.alu_result <= alu_result_e;
+            mem.alu_result <= ex_result_e;
             mem.write_data <= write_data_e;
             mem.rd <= ex.rd;
         end
@@ -305,7 +320,7 @@ module riscv_top #(parameter [8*32-1:0] MEMFILE = "program.mem") (
         end
     end
 
-    // ---------------- Hazards ----------------
+    // Hazards
 
     hazard hazard_inst (
         .rs1_d(rs1_d),

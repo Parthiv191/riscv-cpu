@@ -24,6 +24,7 @@ module tb_control;
   logic [3:0] alu_op;
   logic [2:0] imm_src; // 000=I-type, 001=S-type, 010=B-type, 011=U-type, 100=J-type
   logic [1:0] pc_src; // 0=pc+4, 1=branch (taken decided in execute), 2=jal, 3=jalr
+  logic mul_div; // RV32M
 
   control dut(.*);
 
@@ -58,6 +59,23 @@ module tb_control;
       assert (actual === exp) else begin
           errors += 1;
           $error("FAIL [%0s] controls: 0x%04h, expected 0x%04h", name, actual, exp);
+      end
+  endtask
+
+  task automatic md_check(
+      input string name,
+      input [6:0] op_in,
+      input [6:0] f7_in,
+      input md_exp
+  );
+      opcode = op_in;
+      funct3 = 3'b000;
+      funct7 = f7_in;
+      #1;
+
+      assert (mul_div === md_exp) else begin
+          errors += 1;
+          $error("FAIL [%0s] mul_div: %0b, expected %0b", name, mul_div, md_exp);
       end
   endtask
 
@@ -154,6 +172,12 @@ module tb_control;
       run_test("jalr", 7'b1100111, 3'b000, 7'b0000000,
                 '{reg_write: 1'b1, mem_write: 1'b0, result_src: 2'b10, alu_src_a: 1'b0,
                   alu_src_b: 1'b1, alu_op: 4'b0000, imm_src: 3'b000, pc_src: 2'b11});
+
+      // RV32M flag
+      md_check("mul", 7'b0110011, 7'b0000001, 1'b1);
+      md_check("add", 7'b0110011, 7'b0000000, 1'b0);
+      md_check("sub", 7'b0110011, 7'b0100000, 1'b0);
+      md_check("addi (imm bit 25 set)", 7'b0010011, 7'b0000001, 1'b0);
 
       if (errors == 0) $display("PASS");
       else             $display("FAIL: %0d errors", errors);
