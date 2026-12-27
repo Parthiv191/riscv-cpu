@@ -12,12 +12,16 @@ PROGRAM ?= program.mem
 # Unused bits on ports (addr[1:0], funct7, etc.) are expected, so that warning is off
 VFLAGS = --binary --timing --trace -Wall -Wno-UNUSEDSIGNAL -j 0
 
+BUILD = obj_dir/$(TOP)
+
 # Only tb_top and tb_run have a MEMFILE parameter
+# The program is baked in at compile time, so each one gets its own build folder or a stale build gets reused
 ifneq ($(filter $(TB),top run),)
 MEMFILE_FLAG = -GMEMFILE='"$(PROGRAM)"'
+BUILD = obj_dir/$(TOP)_$(basename $(notdir $(PROGRAM)))
 endif
 
-TBS = alu regfile imm_gen control dmem imem top
+TBS = alu regfile imm_gen control muldiv dmem imem top
 
 .PHONY: help sim run test wave lint clean
 
@@ -30,8 +34,9 @@ help:
 	@echo "make clean               remove build output"
 
 sim:
-	verilator $(VFLAGS) --top-module $(TOP) --Mdir obj_dir/$(TOP) $(MEMFILE_FLAG) $(SRC) tb/$(TOP).sv
-	./obj_dir/$(TOP)/V$(TOP)
+	@mkdir -p $(BUILD)
+	verilator $(VFLAGS) --top-module $(TOP) --Mdir $(BUILD) $(MEMFILE_FLAG) $(SRC) tb/$(TOP).sv
+	./$(BUILD)/V$(TOP)
 
 run:
 	$(MAKE) sim TB=run PROGRAM=$(PROGRAM)
