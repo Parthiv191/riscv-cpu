@@ -1,52 +1,56 @@
-# RISC-V CPU Makefile
+# RISC-V CPU Makefile (Verilator)
 #
 # Usage: make sim TB=alu
-#        make sim TB=top PROGRAM=programs/t01_addi.mem
+#        make run PROGRAM=programs/t05_sum_array.mem
+#        make test
 
-SRC_DIR = rtl
-TB_DIR  = tb
-
-SRC     = $(wildcard $(SRC_DIR)/*.v)
-
-TB      ?= alu
-TB_SRC  = $(TB_DIR)/tb_$(TB).v
-TOP     = tb_$(TB)
-
+SRC = $(wildcard rtl/*.sv)
+TB ?= top
+TOP = tb_$(TB)
 PROGRAM ?= program.mem
 
-# Only tb_imem and tb_top actually declare a MEMFILE parameter -- passing
-# -P for a parameter that doesn't exist on the target module is a hard
-# elaboration error, so this flag only gets added for those two.
-ifneq ($(filter $(TB),imem top run),)
-MEMFILE_FLAG = -P$(TOP).MEMFILE=\"$(PROGRAM)\"
+# Unused bits on ports (addr[1:0], funct7, etc.) are expected, so that warning is off
+VFLAGS = --binary --timing --trace -Wall -Wno-UNUSEDSIGNAL -j 0
+
+# Only tb_top and tb_run have a MEMFILE parameter
+ifneq ($(filter $(TB),top run),)
+MEMFILE_FLAG = -GMEMFILE='"$(PROGRAM)"'
 endif
 
-SIM   = sim.vvp
-WAVE  = waves.vcd
+TBS = alu regfile imm_gen control dmem imem top
 
-.PHONY: sim wave lint clean help $(SIM) $(WAVE)
+.PHONY: help sim run test wave lint clean
 
 help:
-	@echo "Help:"
-	@echo "  make lint                           - run Verilator lint on rtl/"
-	@echo "  make sim TB=<block>                 - compile and run testbench for <block> (default: alu)"
-	@echo "  make sim TB=<block> PROGRAM=<file>  - for TB=imem/top, load <file> into imem instead of program.mem"
-	@echo "  make wave TB=<block>                - open waveform in Surfer"
-	@echo "  make clean                          - remove build artifacts"
+	@echo "make sim TB=<block>      build and run tb/tb_<block>.sv (default: top)"
+	@echo "make run PROGRAM=<file>  run a program on the CPU and print the registers"
+	@echo "make test                run every unit testbench"
+	@echo "make wave                open waves.vcd in Surfer"
+	@echo "make lint                lint rtl/"
+	@echo "make clean               remove build output"
 
-sim: $(WAVE)
+sim:
+	verilator $(VFLAGS) --top-module $(TOP) --Mdir obj_dir/$(TOP) $(MEMFILE_FLAG) $(SRC) tb/$(TOP).sv
+	./obj_dir/$(TOP)/V$(TOP)
 
-$(SIM): $(SRC) $(TB_SRC)
-	iverilog -g2012 -Wall -s $(TOP) $(MEMFILE_FLAG) -o $@ $^
+run:
+	$(MAKE) sim TB=run PROGRAM=$(PROGRAM)
 
-$(WAVE): $(SIM)
-	vvp $<
+# Stops at the first testbench that fails
+test:
+	@mkdir -p obj_dir
+	@for t in $(TBS); do \
+		echo "== tb_$$t"; \
+		$(MAKE) -s sim TB=$$t > obj_dir/tb_$$t.log 2>&1 || { cat obj_dir/tb_$$t.log; exit 1; }; \
+		grep -E "^(PASS|FAIL)" obj_dir/tb_$$t.log; \
+		grep -q "^PASS" obj_dir/tb_$$t.log || exit 1; \
+	done
 
-wave: $(WAVE)
-	surfer $< &
+wave:
+	surfer waves.vcd &
 
 lint:
-	verilator --lint-only -Wall -Wno-DECLFILENAME $(SRC)
+	verilator --lint-only --timing -Wall -Wno-UNUSEDSIGNAL --top-module riscv_top $(SRC)
 
 clean:
-	rm -f $(SIM) $(WAVE)
+	rm -rf obj_dir waves.vcd
