@@ -2,9 +2,7 @@
 module control (
     input  [6:0] opcode, // instr[6:0]
     input  [2:0] funct3, // instr[14:12]
-    /* verilator lint_off UNUSEDSIGNAL */
-    input  [6:0] funct7, // only funct7[5] is used -- the rest doesn't select anything
-    /* verilator lint_on UNUSEDSIGNAL */
+    input  [6:0] funct7, // only funct7[5] is used
     input        alu_zero, // for branch resolution
     output  reg  reg_write,
     output  reg  mem_write,

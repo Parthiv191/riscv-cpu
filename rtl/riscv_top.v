@@ -7,7 +7,8 @@ module riscv_top #(
     input clk,
     input rst,
     output [31:0] debug_pc,
-    output [31:0] debug_instr
+    output [31:0] debug_instr,
+    output [15:0] reg_out
 );
     reg [31:0] pc;
     reg [31:0] pc_next;
@@ -108,7 +109,8 @@ module riscv_top #(
         .rd_addr(rd_addr),
         .rd_data(result),
         .rs1_data(rs1_data),
-        .rs2_data(rs2_data)
+        .rs2_data(rs2_data),
+        .a0_out(reg_out)
     );
 
     imm_gen imm_gen_inst (
